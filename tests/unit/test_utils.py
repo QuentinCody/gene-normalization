@@ -403,3 +403,119 @@ def test_get_term_mappings_protein_coding_only(test_db: AbstractDatabase):
     )
     assert len(results) == 2
     assert "ncbigene:3378" not in [r["concept_id"] for r in results]
+
+
+def test_get_term_mappings_merger_protein_coding_only(null_database_class):
+    db = null_database_class(
+        get_all_records={
+            RecordType.MERGER: [
+                {
+                    "concept_id": "hgnc:1",
+                    "symbol": "PC_HGNC",
+                    "hgnc_locus_type": ["gene with protein product"],
+                    "item_type": "merger",
+                },
+                {
+                    "concept_id": "ncbigene:2",
+                    "symbol": "PC_NCBI_SECOND",
+                    "ncbi_gene_type": ["ncRNA", "protein-coding"],
+                    "item_type": "merger",
+                },
+                {
+                    "concept_id": "ensembl:ENSG00000000003",
+                    "symbol": "PC_ENSEMBL",
+                    "ensembl_biotype": ["protein_coding"],
+                    "item_type": "merger",
+                },
+                {
+                    "concept_id": "hgnc:4",
+                    "symbol": "PC_MIXED_SOURCES",
+                    "hgnc_locus_type": ["pseudogene"],
+                    "ensembl_biotype": ["protein_coding"],
+                    "item_type": "merger",
+                },
+                {
+                    "concept_id": "ncbigene:5",
+                    "symbol": "PC_UNGROUPED_IDENTITY",
+                    "gene_type": "protein-coding",
+                    "item_type": "identity",
+                },
+                {
+                    "concept_id": "ncbigene:6",
+                    "symbol": "NON_CODING_IDENTITY",
+                    "gene_type": "pseudo",
+                    "item_type": "identity",
+                },
+                {
+                    "concept_id": "hgnc:7",
+                    "symbol": "LNCRNA_ALL",
+                    "hgnc_locus_type": ["RNA, long non-coding"],
+                    "ncbi_gene_type": ["ncRNA"],
+                    "ensembl_biotype": ["lncRNA"],
+                    "item_type": "merger",
+                },
+                {
+                    "concept_id": "hgnc:8",
+                    "symbol": "PSEUDO_ONLY",
+                    "hgnc_locus_type": ["pseudogene"],
+                    "item_type": "merger",
+                },
+                {
+                    "concept_id": "ncbigene:9",
+                    "symbol": "NO_TYPE",
+                    "item_type": "merger",
+                },
+                {
+                    "concept_id": "ncbigene:10",
+                    "symbol": "NONE_TYPES",
+                    "ensembl_biotype": None,
+                    "ncbi_gene_type": None,
+                    "hgnc_locus_type": None,
+                    "item_type": "merger",
+                },
+            ]
+        }
+    )
+
+    results = list(
+        get_term_mappings(db, scope=RecordType.MERGER, protein_coding_only=True)
+    )
+    assert sorted(r["concept_id"] for r in results) == [
+        "ensembl:ENSG00000000003",
+        "hgnc:1",
+        "hgnc:4",
+        "ncbigene:2",
+        "ncbigene:5",
+    ]
+
+
+def test_get_term_mappings_source_scope_ignores_merger_fields(null_database_class):
+    db = null_database_class(
+        get_all_records={
+            RecordType.IDENTITY: [
+                {
+                    "concept_id": "ncbigene:98",
+                    "symbol": "NCBI_CODING",
+                    "gene_type": "protein-coding",
+                    "src_name": "NCBI",
+                },
+                {
+                    "concept_id": "ncbigene:99",
+                    "symbol": "NCBI_PSEUDO_WITH_EXTRA_FIELD",
+                    "gene_type": "pseudo",
+                    "ensembl_biotype": ["protein_coding"],
+                    "src_name": "NCBI",
+                },
+            ]
+        }
+    )
+
+    ncbi_results = list(
+        get_term_mappings(db, scope=SourceName.NCBI, protein_coding_only=True)
+    )
+    assert sorted(r["concept_id"] for r in ncbi_results) == ["ncbigene:98"]
+
+    identity_results = list(
+        get_term_mappings(db, scope=RecordType.IDENTITY, protein_coding_only=True)
+    )
+    assert sorted(r["concept_id"] for r in identity_results) == ["ncbigene:98"]
